@@ -1,0 +1,474 @@
+{
+  "schema": "nanda-shield/agent-facts-collection@1",
+  "generated_from": "./agent-network.json",
+  "conformance": "Best-effort. Field names follow publicly described AgentFacts concepts (identity, capabilities, endpoints, trust, evaluations). Not validated against an official Open Agentic Web / NANDA schema (unverified).",
+  "note": "Self-declared facts. Nothing here is signed or registered with a NANDA index; verification fields are intentionally null.",
+  "network": {
+    "id": "urn:agent:nanda-shield:network",
+    "name": "NANDA-Shield",
+    "description": "A browser-native network of four specialist agents that negotiate, rebut and verify each other before producing a decision report about contracts, investment pitches and consent forms.",
+    "license": "MIT",
+    "manifest": "./agent-network.json",
+    "trust_policy": {
+      "data_residency": "browser-only; the project has no server component",
+      "pii_redaction": "Emails, phone numbers, payment cards (Luhn), IBAN (mod-97), national IDs and API-key-like secrets are replaced by placeholders locally before any agent or model sees the text.",
+      "credentials": "API keys are held in memory; optional localStorage persistence is opt-in and off by default. Keys are only ever sent to the provider the user selected.",
+      "grounding": "Every quote an agent cites must be a verbatim substring of the (redacted) document. Ungrounded claims are rejected deterministically, regardless of which agent made them.",
+      "numeric_authority": "Risk scores and verdict thresholds are computed locally (js/scoring.js). LLM output cannot set them.",
+      "telemetry": "none",
+      "not_advice": "Output is decision support, not legal or financial advice."
+    },
+    "execution_modes": [
+      {
+        "id": "demo",
+        "engine": "heuristic-rules@1",
+        "network_egress": "none",
+        "requires_key": false
+      },
+      {
+        "id": "live",
+        "engine": "llm-json-protocol@1",
+        "network_egress": "selected LLM provider only (OpenAI | Anthropic | Gemini), direct from the browser",
+        "requires_key": true
+      }
+    ],
+    "topology": {
+      "edges": [
+        {
+          "from": "user",
+          "to": "guard",
+          "message": "sanitize"
+        },
+        {
+          "from": "guard",
+          "to": "scout",
+          "message": "analyze",
+          "kind": "handoff"
+        },
+        {
+          "from": "scout",
+          "to": "critic",
+          "message": "challenge"
+        },
+        {
+          "from": "scout",
+          "to": "guard",
+          "message": "audit"
+        },
+        {
+          "from": "guard",
+          "to": "arbiter",
+          "message": "audit_result"
+        },
+        {
+          "from": "critic",
+          "to": "arbiter",
+          "message": "adjudicate"
+        },
+        {
+          "from": "arbiter",
+          "to": "scout",
+          "message": "defend"
+        },
+        {
+          "from": "arbiter",
+          "to": "report",
+          "message": "report"
+        }
+      ]
+    }
+  },
+  "agents": [
+    {
+      "id": "nanda-shield:scout",
+      "agent_name": "urn:agent:nanda-shield:scout",
+      "label": "Scout",
+      "role": "Extractor",
+      "description": "Reads the sanitised document clause by clause and raises findings with verbatim quotes, a category, a severity (1-5) and a confidence. Defends its findings when challenged.",
+      "version": "1.0.0",
+      "provider": {
+        "name": "NANDA-Shield open-source project",
+        "url": "./"
+      },
+      "jurisdiction": null,
+      "endpoints": {
+        "static": [
+          "inproc://AgentRuntime#scout"
+        ],
+        "module": "./js/agents.js",
+        "adaptive_resolver": null
+      },
+      "capabilities": {
+        "modalities": [
+          "text"
+        ],
+        "streaming": false,
+        "authentication": {
+          "methods": [
+            "none"
+          ]
+        },
+        "skills": [
+          {
+            "id": "clause-extraction",
+            "description": "Find risky clauses and quote them verbatim.",
+            "inputModes": [
+              "application/json"
+            ],
+            "outputModes": [
+              "application/json"
+            ]
+          },
+          {
+            "id": "rebuttal",
+            "description": "Answer a Critic challenge with evidence or concede.",
+            "inputModes": [
+              "application/json"
+            ],
+            "outputModes": [
+              "application/json"
+            ]
+          }
+        ]
+      },
+      "messages": {
+        "handles": [
+          "analyze",
+          "defend"
+        ],
+        "emits": [
+          "challenge",
+          "audit",
+          "defend"
+        ],
+        "schemas": "./agent-network.json#/messages"
+      },
+      "trust_policy": {
+        "reads": [
+          "sanitised document"
+        ],
+        "writes": [
+          "findings"
+        ],
+        "must_quote_verbatim": true,
+        "network_egress": "Live mode: selected LLM provider only"
+      },
+      "limits": {
+        "timeout_ms": 45000,
+        "retries": 2
+      },
+      "certification": {
+        "level": "self-declared",
+        "issuer": null,
+        "signature": null,
+        "note": "Unsigned; no cryptographic attestation or NANDA registry verification performed."
+      },
+      "evaluations": {
+        "performance_score": null,
+        "tests": {
+          "unit": "npm test",
+          "e2e": "npm run e2e"
+        }
+      },
+      "telemetry": {
+        "enabled": false
+      }
+    },
+    {
+      "id": "nanda-shield:critic",
+      "agent_name": "urn:agent:nanda-shield:critic",
+      "label": "Red-Team Critic",
+      "role": "Adversarial verifier",
+      "description": "Tries to break every Scout finding: checks the quote really exists, looks for mitigating language in the same clause, nearby or elsewhere, escalates compound risks and adds issues Scout missed.",
+      "version": "1.0.0",
+      "provider": {
+        "name": "NANDA-Shield open-source project",
+        "url": "./"
+      },
+      "jurisdiction": null,
+      "endpoints": {
+        "static": [
+          "inproc://AgentRuntime#critic"
+        ],
+        "module": "./js/agents.js",
+        "adaptive_resolver": null
+      },
+      "capabilities": {
+        "modalities": [
+          "text"
+        ],
+        "streaming": false,
+        "authentication": {
+          "methods": [
+            "none"
+          ]
+        },
+        "skills": [
+          {
+            "id": "grounding-check",
+            "description": "Deterministically verify that quotes exist in the document.",
+            "inputModes": [
+              "application/json"
+            ],
+            "outputModes": [
+              "application/json"
+            ]
+          },
+          {
+            "id": "challenge",
+            "description": "Uphold, downgrade, reject or escalate each finding with a reason.",
+            "inputModes": [
+              "application/json"
+            ],
+            "outputModes": [
+              "application/json"
+            ]
+          },
+          {
+            "id": "gap-hunting",
+            "description": "Raise missed findings.",
+            "inputModes": [
+              "application/json"
+            ],
+            "outputModes": [
+              "application/json"
+            ]
+          }
+        ]
+      },
+      "messages": {
+        "handles": [
+          "challenge"
+        ],
+        "emits": [
+          "adjudicate"
+        ],
+        "schemas": "./agent-network.json#/messages"
+      },
+      "trust_policy": {
+        "reads": [
+          "sanitised document",
+          "scout findings"
+        ],
+        "writes": [
+          "challenges",
+          "missed findings"
+        ],
+        "must_quote_verbatim": true,
+        "network_egress": "Live mode: selected LLM provider only"
+      },
+      "limits": {
+        "timeout_ms": 45000,
+        "retries": 2
+      },
+      "certification": {
+        "level": "self-declared",
+        "issuer": null,
+        "signature": null,
+        "note": "Unsigned; no cryptographic attestation or NANDA registry verification performed."
+      },
+      "evaluations": {
+        "performance_score": null,
+        "tests": {
+          "unit": "npm test",
+          "e2e": "npm run e2e"
+        }
+      },
+      "telemetry": {
+        "enabled": false
+      }
+    },
+    {
+      "id": "nanda-shield:guard",
+      "agent_name": "urn:agent:nanda-shield:guard",
+      "label": "Privacy & Consent Guard",
+      "role": "Trust boundary + privacy auditor",
+      "description": "Gatekeeper that redacts PII locally before anything leaves the browser, then audits data-sharing, retention, bundled consent, withdrawal friction and cross-border transfer.",
+      "version": "1.0.0",
+      "provider": {
+        "name": "NANDA-Shield open-source project",
+        "url": "./"
+      },
+      "jurisdiction": null,
+      "endpoints": {
+        "static": [
+          "inproc://AgentRuntime#guard"
+        ],
+        "module": "./js/agents.js",
+        "adaptive_resolver": null
+      },
+      "capabilities": {
+        "modalities": [
+          "text"
+        ],
+        "streaming": false,
+        "authentication": {
+          "methods": [
+            "none"
+          ]
+        },
+        "skills": [
+          {
+            "id": "pii-redaction",
+            "description": "Local, deterministic redaction. Never stores raw values.",
+            "inputModes": [
+              "application/json"
+            ],
+            "outputModes": [
+              "application/json"
+            ]
+          },
+          {
+            "id": "consent-audit",
+            "description": "Privacy and consent findings plus a consent-hygiene checklist.",
+            "inputModes": [
+              "application/json"
+            ],
+            "outputModes": [
+              "application/json"
+            ]
+          }
+        ]
+      },
+      "messages": {
+        "handles": [
+          "sanitize",
+          "audit"
+        ],
+        "emits": [
+          "analyze",
+          "audit_result"
+        ],
+        "schemas": "./agent-network.json#/messages"
+      },
+      "trust_policy": {
+        "reads": [
+          "raw document (local only)",
+          "scout findings"
+        ],
+        "writes": [
+          "sanitised document",
+          "privacy findings"
+        ],
+        "must_quote_verbatim": true,
+        "network_egress": "sanitize: none, ever. audit: Live mode only, on redacted text"
+      },
+      "limits": {
+        "timeout_ms": 45000,
+        "retries": 2
+      },
+      "certification": {
+        "level": "self-declared",
+        "issuer": null,
+        "signature": null,
+        "note": "Unsigned; no cryptographic attestation or NANDA registry verification performed."
+      },
+      "evaluations": {
+        "performance_score": null,
+        "tests": {
+          "unit": "npm test",
+          "e2e": "npm run e2e"
+        }
+      },
+      "telemetry": {
+        "enabled": false
+      }
+    },
+    {
+      "id": "nanda-shield:arbiter",
+      "agent_name": "urn:agent:nanda-shield:arbiter",
+      "label": "Arbiter",
+      "role": "Adjudicator",
+      "description": "Collects challenges and privacy findings, asks Scout to rebut disputed items, resolves every dispute under explicit rules, and issues the final report. Scores are computed locally.",
+      "version": "1.0.0",
+      "provider": {
+        "name": "NANDA-Shield open-source project",
+        "url": "./"
+      },
+      "jurisdiction": null,
+      "endpoints": {
+        "static": [
+          "inproc://AgentRuntime#arbiter"
+        ],
+        "module": "./js/agents.js",
+        "adaptive_resolver": null
+      },
+      "capabilities": {
+        "modalities": [
+          "text"
+        ],
+        "streaming": false,
+        "authentication": {
+          "methods": [
+            "none"
+          ]
+        },
+        "skills": [
+          {
+            "id": "adjudication",
+            "description": "Resolve disputes: accept, restore, compromise, partial.",
+            "inputModes": [
+              "application/json"
+            ],
+            "outputModes": [
+              "application/json"
+            ]
+          },
+          {
+            "id": "report",
+            "description": "Produce verdict, risk score, ledger and negotiation asks.",
+            "inputModes": [
+              "application/json"
+            ],
+            "outputModes": [
+              "application/json"
+            ]
+          }
+        ]
+      },
+      "messages": {
+        "handles": [
+          "adjudicate"
+        ],
+        "emits": [
+          "defend",
+          "report"
+        ],
+        "schemas": "./agent-network.json#/messages"
+      },
+      "trust_policy": {
+        "reads": [
+          "findings",
+          "challenges",
+          "privacy findings",
+          "defences"
+        ],
+        "writes": [
+          "report"
+        ],
+        "numeric_authority": "local code only",
+        "network_egress": "Live mode: selected LLM provider only (narrative + decision hints)"
+      },
+      "limits": {
+        "timeout_ms": 90000,
+        "retries": 1
+      },
+      "certification": {
+        "level": "self-declared",
+        "issuer": null,
+        "signature": null,
+        "note": "Unsigned; no cryptographic attestation or NANDA registry verification performed."
+      },
+      "evaluations": {
+        "performance_score": null,
+        "tests": {
+          "unit": "npm test",
+          "e2e": "npm run e2e"
+        }
+      },
+      "telemetry": {
+        "enabled": false
+      }
+    }
+  ]
+}

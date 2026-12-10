@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NANDA-Shield — four agents argue, you get the receipts</title>
+  <meta name="description" content="Browser-native multi-agent decision and verification network. Four specialist agents negotiate, rebut and verify before judging a contract, investment pitch or consent form. Open source, no server, MIT.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 4 7v8c0 7.5 5 13 12 15 7-2 12-7.500 12-15V7z' fill='%234f46e5'/%3E%3Ccircle cx='16' cy='15' r='4' fill='white'/%3E%3C/svg%3E">
+  <link rel="alternate" type="application/json" href="agent-network.json" title="NANDA-Shield agent network manifest">
+  <link rel="agent-facts" type="application/json" href=".well-known/agent-facts.json">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-run="idle">
+<a class="skip" href="#controls">Skip to controls</a>
+
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5 13 12 15 7-2 12-7.5 12-15V7z" fill="var(--accent)"/><circle cx="16" cy="15" r="4" fill="#fff"/></svg>
+    <span>NANDA-Shield</span>
+  </div>
+  <nav class="top-actions" aria-label="Tools">
+    <button id="btn-inspector" class="ghost" type="button" aria-haspopup="dialog"><span aria-hidden="true">{ }</span> JSON Inspector</button>
+    <button id="btn-theme" class="ghost icon" type="button" aria-label="Toggle dark / light theme" title="Toggle theme"><span aria-hidden="true">◐</span></button>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="eyebrow">Open Agentic Web · browser-only · MIT</p>
+    <h1>One LLM gives you an answer.<br><span class="grad">Four agents give you the receipts.</span></h1>
+    <p class="lede">Paste a contract, investment pitch or consent form. A <strong>Scout</strong>, a <strong>Red-Team Critic</strong>, a <strong>Privacy &amp; Consent Guard</strong> and an <strong>Arbiter</strong> exchange real structured messages, rebut each other, and verify every quote — live, below.</p>
+    <div class="cta-row">
+      <button id="btn-run-hero" class="primary big" type="button">▶ Run the 4-agent demo</button>
+      <span class="hint">No API key · no server · nothing leaves your tab</span>
+    </div>
+  </section>
+
+  <div class="layout">
+    <div class="col-main">
+      <section class="panel topo" aria-labelledby="topo-h">
+        <div class="panel-head">
+          <h2 id="topo-h">Live agent network</h2>
+          <p id="status" class="status" role="status" aria-live="polite">Ready. Pick a scenario and press run.</p>
+        </div>
+        <svg id="topology" viewBox="0 0 640 400" role="img" aria-label="Topology of four agents: Scout, Red-Team Critic, Privacy and Consent Guard, and Arbiter exchanging messages"></svg>
+        <ul class="legend" aria-label="Legend">
+          <li><i class="dot req"></i> request</li>
+          <li><i class="dot rep"></i> reply</li>
+          <li><i class="dot sig"></i> one-way signal</li>
+          <li><i class="dot hand"></i> handoff</li>
+        </ul>
+      </section>
+
+      <section id="controls" class="panel controls" aria-labelledby="ctl-h">
+        <h2 id="ctl-h">Input</h2>
+        <div id="scenarios" class="scenarios" role="group" aria-label="Sample scenarios"></div>
+
+        <label class="field" for="doc">Document <span class="muted">(paste your own — it is redacted locally before any agent reads it)</span></label>
+        <textarea id="doc" rows="9" spellcheck="false" maxlength="60000" aria-describedby="doc-count"></textarea>
+        <div id="doc-count" class="muted small">0 characters</div>
+
+        <fieldset class="modes">
+          <legend>Execution mode</legend>
+          <label class="radio"><input type="radio" name="mode" value="demo" checked> <span><strong>Instant Demo</strong> <span class="muted">— offline rule engine, no key</span></span></label>
+          <label class="radio"><input type="radio" name="mode" value="live"> <span><strong>Live BYOK</strong> <span class="muted">— your OpenAI / Anthropic / Gemini key</span></span></label>
+        </fieldset>
+
+        <div id="byok" class="byok" hidden>
+          <div class="grid3">
+            <label class="field">Provider
+              <select id="provider">
+                <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic</option>
+                <option value="gemini">Google Gemini</option>
+              </select>
+            </label>
+            <label class="field">Model <span class="muted">(editable)</span>
+              <input id="model" type="text" autocomplete="off" spellcheck="false">
+            </label>
+            <label class="field">API key
+              <input id="apikey" type="password" autocomplete="off" spellcheck="false" placeholder="paste key">
+            </label>
+          </div>
+          <label class="check"><input id="remember" type="checkbox"> Remember the key in this browser (localStorage) <span class="muted">— off by default</span></label>
+          <p class="note">🔒 Your key stays in this tab's memory and is sent <em>only</em> to the provider you picked, directly from your browser. There is no NANDA-Shield server. PII is redacted locally before any text is sent. Live runs make several model calls and may incur provider charges.</p>
+        </div>
+
+        <div class="actions">
+          <button id="btn-run" class="primary" type="button">▶ Run network</button>
+          <button id="btn-stop" type="button" disabled>■ Stop</button>
+          <button id="btn-reset" class="ghost" type="button">Reset</button>
+          <label class="inline">Speed
+            <select id="speed" aria-label="Animation speed">
+              <option value="900" selected>Cinematic</option>
+              <option value="350">Fast</option>
+              <option value="0">Instant</option>
+            </select>
+          </label>
+        </div>
+        <p id="alert" class="alert" role="alert" hidden></p>
+      </section>
+
+      <section id="results" class="results" hidden aria-labelledby="res-h">
+        <h2 id="res-h" tabindex="-1">Decision report</h2>
+        <div id="verdict"></div>
+        <div id="delta"></div>
+        <div id="metrics" class="chips"></div>
+        <h3>Findings <span class="muted small">— every quote verified verbatim</span></h3>
+        <div id="findings"></div>
+        <details id="withdrawn-wrap" class="withdrawn"><summary>Withdrawn by the network <span id="withdrawn-count"></span></summary><div id="withdrawn"></div></details>
+        <div class="two">
+          <div><h3>Negotiation ledger</h3><ol id="ledger" class="ledger"></ol></div>
+          <div><h3>Ask the counter-party</h3><ul id="asks" class="asks"></ul><div id="consent"></div></div>
+        </div>
+        <h3>Document view <span class="muted small">— highlights = surviving findings; <code>[TOKENS]</code> = local redactions</span></h3>
+        <pre id="docview" class="docview" tabindex="0"></pre>
+        <p id="disclaimer" class="muted small"></p>
+      </section>
+    </div>
+
+    <aside class="col-side">
+      <section class="panel timeline-panel" aria-labelledby="tl-h">
+        <div class="panel-head">
+          <h2 id="tl-h">Message trace</h2>
+          <span id="tl-count" class="pill">0 msgs</span>
+        </div>
+        <ol id="timeline" class="timeline" aria-live="off"><li class="empty">Agent messages appear here as they are exchanged — structured JSON, rebuttals, rulings.</li></ol>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<footer class="foot">
+  <p><strong>NANDA-Shield</strong> · MIT licensed · <a href="agent-network.json">agent-network.json</a> · <a href=".well-known/agent-facts.json">agent-facts.json</a> · <a href="js/agent-runtime.js">agent-runtime.js</a> (reusable ES module)</p>
+  <p class="muted small">Decision support only — not legal or financial advice. Demo mode is a transparent rule engine, not an LLM. All sample documents are fictional.</p>
+</footer>
+
+<dialog id="inspector" aria-labelledby="insp-h">
+  <form method="dialog" class="dlg-head">
+    <h2 id="insp-h">JSON Inspector</h2>
+    <button class="ghost icon" aria-label="Close inspector">✕</button>
+  </form>
+  <div class="tabs" role="tablist" aria-label="Documents">
+    <button role="tab" aria-selected="true" data-tab="network">agent-network.json</button>
+    <button role="tab" aria-selected="false" data-tab="facts">agent-facts.json</button>
+    <button role="tab" aria-selected="false" data-tab="trace">Run trace</button>
+    <button role="tab" aria-selected="false" data-tab="report">Report</button>
+  </div>
+  <div class="dlg-tools">
+    <span id="insp-meta" class="muted small"></span>
+    <span><button id="insp-copy" type="button" class="ghost">Copy</button> <button id="insp-dl" type="button" class="ghost">Download</button></span>
+  </div>
+  <pre id="insp-body" class="json" tabindex="0"></pre>
+</dialog>
+
+<noscript><p class="alert">NANDA-Shield needs JavaScript (ES modules) — it is a static, serverless app.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
