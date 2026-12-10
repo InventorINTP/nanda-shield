@@ -1,0 +1,271 @@
+{
+  "spec": {
+    "format": "nanda-shield/agent-network@1",
+    "version": "1.0.0",
+    "updated": "2026-12-10",
+    "conformance": "Best-effort. Field names follow publicly described AgentFacts concepts (identity, capabilities, endpoints, trust, evaluations). Not validated against an official Open Agentic Web / NANDA schema (unverified).",
+    "executable_schemas": "Every message below is validated at runtime against these exact JSON-Schema definitions (see js/parser.js#validate)."
+  },
+  "network": {
+    "id": "urn:agent:nanda-shield:network",
+    "name": "NANDA-Shield",
+    "description": "A browser-native network of four specialist agents that negotiate, rebut and verify each other before producing a decision report about contracts, investment pitches and consent forms.",
+    "license": "MIT",
+    "homepage": "./",
+    "runtime": { "kind": "in-browser-esm", "module": "./js/agent-runtime.js", "export": "AgentRuntime" },
+    "discovery": {
+      "manifest": "./agent-network.json",
+      "agent_facts": "./.well-known/agent-facts.json",
+      "note": "RFC 8615 well-known URIs live at an origin root. On a GitHub Pages project sub-path the file is served under that sub-path; use a user/organisation page or custom domain for strict root placement."
+    },
+    "execution_modes": [
+      { "id": "demo", "engine": "heuristic-rules@1", "network_egress": "none", "requires_key": false },
+      { "id": "live", "engine": "llm-json-protocol@1", "network_egress": "selected LLM provider only (OpenAI | Anthropic | Gemini), direct from the browser", "requires_key": true }
+    ]
+  },
+  "trust_policy": {
+    "data_residency": "browser-only; the project has no server component",
+    "pii_redaction": "Emails, phone numbers, payment cards (Luhn), IBAN (mod-97), national IDs and API-key-like secrets are replaced by placeholders locally before any agent or model sees the text.",
+    "credentials": "API keys are held in memory; optional localStorage persistence is opt-in and off by default. Keys are only ever sent to the provider the user selected.",
+    "grounding": "Every quote an agent cites must be a verbatim substring of the (redacted) document. Ungrounded claims are rejected deterministically, regardless of which agent made them.",
+    "numeric_authority": "Risk scores and verdict thresholds are computed locally (js/scoring.js). LLM output cannot set them.",
+    "telemetry": "none",
+    "not_advice": "Output is decision support, not legal or financial advice."
+  },
+  "agents": [
+    {
+      "id": "scout",
+      "name": "Scout",
+      "role": "Extractor",
+      "version": "1.0.0",
+      "description": "Reads the sanitised document clause by clause and raises findings with verbatim quotes, a category, a severity (1-5) and a confidence. Defends its findings when challenged.",
+      "persona": "Fast, thorough, slightly over-eager. Optimises for recall.",
+      "skills": [
+        { "id": "clause-extraction", "description": "Find risky clauses and quote them verbatim." },
+        { "id": "rebuttal", "description": "Answer a Critic challenge with evidence or concede." }
+      ],
+      "handles": ["analyze", "defend"],
+      "emits": ["challenge", "audit", "defend"],
+      "endpoints": { "inproc": "AgentRuntime#scout", "module": "./js/agents.js" },
+      "trust": { "reads": ["sanitised document"], "writes": ["findings"], "must_quote_verbatim": true, "network_egress": "Live mode: selected LLM provider only" },
+      "limits": { "timeout_ms": 45000, "retries": 2 }
+    },
+    {
+      "id": "critic",
+      "name": "Red-Team Critic",
+      "role": "Adversarial verifier",
+      "version": "1.0.0",
+      "description": "Tries to break every Scout finding: checks the quote really exists, looks for mitigating language in the same clause, nearby or elsewhere, escalates compound risks and adds issues Scout missed.",
+      "persona": "Sceptical and precise. Optimises for precision, but also hunts for what was overlooked.",
+      "skills": [
+        { "id": "grounding-check", "description": "Deterministically verify that quotes exist in the document." },
+        { "id": "challenge", "description": "Uphold, downgrade, reject or escalate each finding with a reason." },
+        { "id": "gap-hunting", "description": "Raise missed findings." }
+      ],
+      "handles": ["challenge"],
+      "emits": ["adjudicate"],
+      "endpoints": { "inproc": "AgentRuntime#critic", "module": "./js/agents.js" },
+      "trust": { "reads": ["sanitised document", "scout findings"], "writes": ["challenges", "missed findings"], "must_quote_verbatim": true, "network_egress": "Live mode: selected LLM provider only" },
+      "limits": { "timeout_ms": 45000, "retries": 2 }
+    },
+    {
+      "id": "guard",
+      "name": "Privacy & Consent Guard",
+      "role": "Trust boundary + privacy auditor",
+      "version": "1.0.0",
+      "description": "Gatekeeper that redacts PII locally before anything leaves the browser, then audits data-sharing, retention, bundled consent, withdrawal friction and cross-border transfer.",
+      "persona": "Conservative. Treats every unexplained data flow as a finding until shown otherwise.",
+      "skills": [
+        { "id": "pii-redaction", "description": "Local, deterministic redaction. Never stores raw values." },
+        { "id": "consent-audit", "description": "Privacy and consent findings plus a consent-hygiene checklist." }
+      ],
+      "handles": ["sanitize", "audit"],
+      "emits": ["analyze", "audit_result"],
+      "endpoints": { "inproc": "AgentRuntime#guard", "module": "./js/agents.js" },
+      "trust": { "reads": ["raw document (local only)", "scout findings"], "writes": ["sanitised document", "privacy findings"], "must_quote_verbatim": true, "network_egress": "sanitize: none, ever. audit: Live mode only, on redacted text" },
+      "limits": { "timeout_ms": 45000, "retries": 2 }
+    },
+    {
+      "id": "arbiter",
+      "name": "Arbiter",
+      "role": "Adjudicator",
+      "version": "1.0.0",
+      "description": "Collects challenges and privacy findings, asks Scout to rebut disputed items, resolves every dispute under explicit rules, and issues the final report. Scores are computed locally.",
+      "persona": "Neutral. Evidence beats assertion; unresolved conflicts become explicit questions for the counter-party.",
+      "skills": [
+        { "id": "adjudication", "description": "Resolve disputes: accept, restore, compromise, partial." },
+        { "id": "report", "description": "Produce verdict, risk score, ledger and negotiation asks." }
+      ],
+      "handles": ["adjudicate"],
+      "emits": ["defend", "report"],
+      "endpoints": { "inproc": "AgentRuntime#arbiter", "module": "./js/agents.js" },
+      "trust": { "reads": ["findings", "challenges", "privacy findings", "defences"], "writes": ["report"], "numeric_authority": "local code only", "network_egress": "Live mode: selected LLM provider only (narrative + decision hints)" },
+      "limits": { "timeout_ms": 90000, "retries": 1 }
+    }
+  ],
+  "topology": {
+    "edges": [
+      { "from": "user", "to": "guard", "message": "sanitize" },
+      { "from": "guard", "to": "scout", "message": "analyze", "kind": "handoff" },
+      { "from": "scout", "to": "critic", "message": "challenge" },
+      { "from": "scout", "to": "guard", "message": "audit" },
+      { "from": "guard", "to": "arbiter", "message": "audit_result" },
+      { "from": "critic", "to": "arbiter", "message": "adjudicate" },
+      { "from": "arbiter", "to": "scout", "message": "defend" },
+      { "from": "arbiter", "to": "report", "message": "report" }
+    ]
+  },
+  "messages": {
+    "sanitize": {
+      "from": ["user"],
+      "to": "guard",
+      "input": { "type": "object", "required": ["text"], "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 60000 } } },
+      "output": {
+        "type": "object",
+        "required": ["text", "redactions", "stats"],
+        "properties": {
+          "text": { "type": "string" },
+          "redactions": { "type": "array", "items": { "type": "object", "required": ["type", "token"], "properties": { "type": { "type": "string" }, "token": { "type": "string" } } } },
+          "stats": { "type": "object", "required": ["chars_in", "chars_out", "tokens_redacted"], "properties": { "chars_in": { "type": "integer" }, "chars_out": { "type": "integer" }, "tokens_redacted": { "type": "integer" } } }
+        }
+      }
+    },
+    "analyze": {
+      "from": ["guard"],
+      "to": "scout",
+      "input": { "type": "object", "required": ["document"], "properties": { "document": { "type": "object", "required": ["text"], "properties": { "text": { "type": "string", "minLength": 1 }, "redacted_count": { "type": "integer" } } } } },
+      "output": { "type": "object", "required": ["findings"], "properties": { "findings": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/Finding" } } } }
+    },
+    "challenge": {
+      "from": ["scout"],
+      "to": "critic",
+      "input": { "type": "object", "required": ["document_text", "findings"], "properties": { "document_text": { "type": "string" }, "findings": { "type": "array", "items": { "$ref": "#/$defs/Finding" } } } },
+      "output": {
+        "type": "object",
+        "required": ["challenges", "missed"],
+        "properties": {
+          "challenges": { "type": "array", "items": { "$ref": "#/$defs/Challenge" } },
+          "missed": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Finding" } }
+        }
+      }
+    },
+    "audit": {
+      "from": ["scout"],
+      "to": "guard",
+      "input": { "type": "object", "required": ["document_text", "findings"], "properties": { "document_text": { "type": "string" }, "findings": { "type": "array", "items": { "$ref": "#/$defs/Finding" } } } },
+      "output": {
+        "type": "object",
+        "required": ["privacy_findings", "consent_checks", "consent_score"],
+        "properties": {
+          "privacy_findings": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Finding" } },
+          "consent_checks": { "$ref": "#/$defs/ConsentChecks" },
+          "consent_score": { "type": "integer", "minimum": 0, "maximum": 100 }
+        }
+      }
+    },
+    "defend": {
+      "from": ["arbiter"],
+      "to": "scout",
+      "input": {
+        "type": "object",
+        "required": ["finding", "challenge", "document_text"],
+        "properties": {
+          "finding": { "$ref": "#/$defs/Finding" },
+          "challenge": { "$ref": "#/$defs/Challenge" },
+          "document_text": { "type": "string" },
+          "related_findings": { "type": "array", "items": { "$ref": "#/$defs/Finding" } }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": ["finding_id", "stance", "evidence"],
+        "properties": {
+          "finding_id": { "type": "string" },
+          "stance": { "enum": ["maintain", "concede", "partial"] },
+          "evidence": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "proposed_severity": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "undermined_mitigator": { "type": "boolean" }
+        }
+      }
+    },
+    "adjudicate": {
+      "from": ["critic"],
+      "to": "arbiter",
+      "input": {
+        "type": "object",
+        "required": ["document_text", "findings", "challenges", "missed", "privacy_findings", "consent_checks"],
+        "properties": {
+          "document_text": { "type": "string" },
+          "findings": { "type": "array", "items": { "$ref": "#/$defs/Finding" } },
+          "challenges": { "type": "array", "items": { "$ref": "#/$defs/Challenge" } },
+          "missed": { "type": "array", "items": { "$ref": "#/$defs/Finding" } },
+          "privacy_findings": { "type": "array", "items": { "$ref": "#/$defs/Finding" } },
+          "consent_checks": { "$ref": "#/$defs/ConsentChecks" },
+          "consent_score": { "type": "integer" },
+          "degraded": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "output": { "$ref": "#/$defs/Report" }
+    }
+  },
+  "$defs": {
+    "Finding": {
+      "type": "object",
+      "required": ["id", "quote", "category", "severity", "confidence", "claim"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "quote": { "type": "string", "minLength": 8, "maxLength": 600 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "severity": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "claim": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "recommendation": { "type": "string", "maxLength": 400 },
+        "source": { "type": "string" }
+      }
+    },
+    "Challenge": {
+      "type": "object",
+      "required": ["finding_id", "verdict", "reason"],
+      "properties": {
+        "finding_id": { "type": "string" },
+        "verdict": { "enum": ["upheld", "downgrade", "reject", "escalate"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "delta": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "scope": { "enum": ["same-clause", "nearby", "elsewhere", "none"] },
+        "mitigator_quote": { "type": "string", "maxLength": 600 },
+        "match_count": { "type": "integer", "minimum": 0 },
+        "grounded": { "type": "boolean" }
+      }
+    },
+    "ConsentChecks": {
+      "type": "object",
+      "properties": {
+        "purpose_limitation": { "enum": ["pass", "warn", "fail", "n/a"] },
+        "granular_consent": { "enum": ["pass", "warn", "fail", "n/a"] },
+        "easy_withdrawal": { "enum": ["pass", "warn", "fail", "n/a"] },
+        "retention_limit": { "enum": ["pass", "warn", "fail", "n/a"] },
+        "cross_border_safeguards": { "enum": ["pass", "warn", "fail", "n/a"] },
+        "third_party_disclosure": { "enum": ["pass", "warn", "fail", "n/a"] }
+      }
+    },
+    "Report": {
+      "type": "object",
+      "required": ["verdict", "risk", "scout_only_risk", "summary", "findings", "withdrawn", "ledger", "negotiation_asks", "metrics"],
+      "properties": {
+        "verdict": { "enum": ["PROCEED", "NEGOTIATE", "AVOID"] },
+        "risk": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "scout_only_risk": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "scout_only_verdict": { "enum": ["PROCEED", "NEGOTIATE", "AVOID"] },
+        "consent_score": { "type": "integer" },
+        "summary": { "type": "string", "minLength": 1 },
+        "findings": { "type": "array", "items": { "type": "object", "required": ["id", "quote", "category", "severity", "confidence", "claim", "status", "history"] } },
+        "withdrawn": { "type": "array", "items": { "type": "object" } },
+        "ledger": { "type": "array", "items": { "type": "object", "required": ["finding_id", "kind", "text"] } },
+        "negotiation_asks": { "type": "array", "items": { "type": "string" } },
+        "metrics": { "type": "object" },
+        "degraded": { "type": "array", "items": { "type": "string" } },
+        "disclaimer": { "type": "string" }
+      }
+    }
+  }
+}
