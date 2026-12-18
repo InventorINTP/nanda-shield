@@ -1,0 +1,76 @@
+{
+  "brand": "NANDA-Shield Assistant",
+  "networks": [
+    {
+      "name": "nanda_shield",
+      "front_man": "arbiter",
+      "hocon": "./nanda_shield.network.json",
+      "description": "Ask about the loaded document and the last screening report, or load one of the built-in sample documents. The Arbiter, Scout, Critic and Privacy Guard reason about it together.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Which sample scenarios are built into this page, and which one is loaded?",
+        "What did the last screening report say?",
+        "Load the SaaS contract sample.",
+        "Can you give me legal advice about this contract?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "nanda_shield",
+    "front_man": "arbiter",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#4f46e5"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "nanda_shield",
+        "front_man": "arbiter",
+        "aliases": [
+          "nanda_shield",
+          "arbiter"
+        ],
+        "url": "nanda_shield"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_shield_state",
+      "load_sample_scenario"
+    ]
+  }
+}

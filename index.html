@@ -32,7 +32,7 @@
     <p class="lede">Paste a contract, investment pitch or consent form. A <strong>Scout</strong>, a <strong>Red-Team Critic</strong>, a <strong>Privacy &amp; Consent Guard</strong> and an <strong>Arbiter</strong> exchange real structured messages, rebut each other, and verify every quote — live, below.</p>
     <div class="cta-row">
       <button id="btn-run-hero" class="primary big" type="button">▶ Run the 4-agent demo</button>
-      <span class="hint">No API key · no server · nothing leaves your tab</span>
+      <span class="hint">No API key for the demo · no server · demo runs stay in your tab</span>
     </div>
   </section>
 
@@ -131,8 +131,23 @@
   </div>
 </main>
 
+<section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+  <h2 id="assistant-heading">Ask NANDA-Shield</h2>
+  <p>Ask about the three sample documents, the loaded document or the last screening report, or tell the assistant to load one of the built-in samples. The Arbiter, Scout, Critic and Privacy Guard answer together; the full screening run starts from the page's own Run network button.</p>
+  <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. You confirm anything that cannot be undone before it happens.</p>
+  <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+  <div id="agent-app">
+    <div data-ns-slot="header"></div>
+    <div class="assistant-panels">
+      <div data-ns-slot="chat"></div>
+      <div data-ns-slot="agents"></div>
+    </div>
+    <div data-ns-slot="settings"></div>
+  </div>
+</section>
+
 <footer class="foot">
-  <p><strong>NANDA-Shield</strong> · MIT licensed · <a href="agent-network.json">agent-network.json</a> · <a href=".well-known/agent-facts.json">agent-facts.json</a> · <a href="js/agent-runtime.js">agent-runtime.js</a> (reusable ES module)</p>
+  <p><strong>NANDA-Shield</strong> · MIT licensed · <a href="agent-network.json">agent-network.json</a> · <a href="agent-manifest.json">agent-manifest.json</a> (Open Agentic Web) · <a href=".well-known/agent-facts.json">agent-facts.json</a> · <a href="js/agent-runtime.js">agent-runtime.js</a> (reusable ES module)</p>
   <p class="muted small">Decision support only — not legal or financial advice. Demo mode is a transparent rule engine, not an LLM. All sample documents are fictional.</p>
 </footer>
 
@@ -156,5 +171,6 @@
 
 <noscript><p class="alert">NANDA-Shield needs JavaScript (ES modules) — it is a static, serverless app.</p></noscript>
 <script type="module" src="js/app.js"></script>
+<script type="module" src="site.js"></script>
 </body>
 </html>

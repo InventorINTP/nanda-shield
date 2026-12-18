@@ -294,6 +294,53 @@ function initInspector() {
   });
 }
 
+/* --------------------------------------------------- assistant page API */
+// Used by site-actions.js (the agent assistants' website_* tools). The page's own
+// buttons and the assistant call the same functions below, so both follow one set of rules.
+export const page = {
+  /**
+   * Read the page state the assistant can answer from. Plain JSON, copies only.
+   */
+  getState() {
+    const doc = $('doc')?.value || '';
+    const last = state.last?.report || null;
+    return {
+      scenarios: SCENARIOS.map((s) => ({ id: s.id, title: s.title, subtitle: s.subtitle, documentLength: (s.text || '').length })),
+      loadedScenarioId: state.scenario || null,
+      documentLength: doc.length,
+      documentPreview: doc.slice(0, 1200),
+      documentPreviewTruncated: doc.length > 1200,
+      running: Boolean(state.running),
+      lastReport: last
+        ? {
+            verdict: last.verdict,
+            risk: last.risk,
+            findings: Array.isArray(last.findings) ? last.findings.length : 0,
+            engine: state.last.engine || null,
+            summary: last.summary || null,
+          }
+        : null,
+    };
+  },
+
+  /**
+   * Load one of the built-in sample documents into the page's input box, exactly as
+   * the visitor pressing its sample chip does. Returns a refusal for an unknown id or
+   * while a run is in progress.
+   */
+  loadSampleScenario(id) {
+    const s = SCENARIOS.find((x) => x.id === id);
+    if (!s) {
+      return { ok: false, reason: `Unknown scenario id. Use one of: ${SCENARIOS.map((x) => x.id).join(', ')}.`, field: 'scenario_id' };
+    }
+    if (state.running) {
+      return { ok: false, reason: 'A screening run is in progress. Wait for it to finish before loading another sample.', field: 'scenario_id' };
+    }
+    selectScenario(id);
+    return { ok: true, loadedScenarioId: id, title: s.title, documentLength: $('doc').value.length };
+  },
+};
+
 /* ------------------------------------------------------------------ boot */
 async function boot() {
   initTheme();

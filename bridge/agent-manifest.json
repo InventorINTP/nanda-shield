@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "nanda_shield"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

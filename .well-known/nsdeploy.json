@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "nanda_shield",
+      "front_man": "arbiter",
+      "aliases": [
+        "nanda_shield",
+        "arbiter"
+      ],
+      "url": "nanda_shield"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "nanda_shield",
+  "front_man": "arbiter",
+  "available": false,
+  "reason": "This is a static bundle; a public MCP facade requires an application host."
+}
